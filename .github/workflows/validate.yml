@@ -21,6 +21,15 @@ on:
         description: strict fails on violations; advisory reports violations.
         type: string
         default: strict
+      # Opt in to stamping a board text containing the PCB_VERSION placeholder.
+      stamp-pcb:
+        description: Stamp the candidate release version or DEV before validation.
+        type: boolean
+        default: false
+      initial-version:
+        description: First release version when no SemVer tag exists.
+        type: string
+        default: v0.1.0
       # Default exports: reports for enabled checks, schematic PDF and PCB PDF.
       # Each optional export below defaults to false.
       export-gerbers:
@@ -48,10 +57,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: project
+          fetch-depth: 0
           persist-credentials: false
       - name: Run ERC, DRC and review exports
         env:
           PROJECT: ${{ inputs.project }}
+          STAMP_PCB: ${{ inputs.stamp-pcb }}
+          INITIAL_VERSION: ${{ inputs.initial-version }}
           ERC: ${{ inputs.erc }}
           DRC: ${{ inputs.drc }}
           DRC_POLICY: ${{ inputs.drc-policy }}
@@ -67,6 +79,12 @@ jobs:
           from pathlib import Path
           import subprocess
           import tempfile
+          from contextlib import contextmanager
+          
+          try:
+              from .stamp_pcb import stamp
+          except ImportError:
+              from stamp_pcb import stamp
           
           
           def passed(code, policy, report):
@@ -161,6 +179,17 @@ jobs:
               return int(failed)
           
           
+          @contextmanager
+          def stamped_board(pcb, version):
+              original = pcb.read_bytes()
+              updated = stamp(original.decode("utf-8"), version).encode("utf-8")
+              try:
+                  pcb.write_bytes(updated)
+                  yield
+              finally:
+                  pcb.write_bytes(original)
+          
+          
           def main():
               parser = argparse.ArgumentParser(description=__doc__)
               parser.add_argument("--project", required=True)
@@ -170,20 +199,111 @@ jobs:
               parser.add_argument("--drc-policy", choices=["strict", "advisory"], default="strict")
               for export in ("gerbers", "drill", "svg", "step"):
                   parser.add_argument("--export-" + export, choices=["true", "false"], default="false")
+              parser.add_argument("--pcb-version", default="")
               args = parser.parse_args()
-              return validate(Path.cwd().resolve(), args.project, args.output.resolve(),
-                              args.erc == "true", args.drc == "true", args.drc_policy,
-                              args.export_gerbers == "true", args.export_drill == "true",
-                              args.export_svg == "true", args.export_step == "true")
+              root = Path.cwd().resolve()
+              output = args.output.resolve()
+              def run():
+                  return validate(root, args.project, output,
+                                  args.erc == "true", args.drc == "true", args.drc_policy,
+                                  args.export_gerbers == "true", args.export_drill == "true",
+                                  args.export_svg == "true", args.export_step == "true")
+              if not args.pcb_version:
+                  return run()
+              _, pcb = project_files(root, args.project)
+              with stamped_board(pcb, args.pcb_version):
+                  status = run()
+                  (output / pcb.name).write_bytes(pcb.read_bytes())
+                  (output / "pcb-version.txt").write_text(args.pcb_version + "\n")
+                  return status
           
           
           if __name__ == "__main__":
               raise SystemExit(main())
           PYTHON
+          cat > "$RUNNER_TEMP/stamp_pcb.py" <<'STAMP_PY'
+          """Replace an explicit PCB silkscreen version placeholder and title revision."""
+          import re
+          
+          VERSION = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
+          PLACEHOLDER = "${PCB_VERSION}"
+          # Match a quoted KiCad string, including escaped characters.
+          TEXT = re.compile(r'(\(gr_text\s+")((?:\\.|[^"\\])*)(")')
+          REV = re.compile(r'(\(title_block\s+(?:(?!\n\s*\)).)*?\(rev\s+")[^"]*("\))', re.S)
+          
+          
+          def stamp(source, version):
+              if version != "DEV" and not VERSION.fullmatch(version):
+                  raise ValueError("Invalid PCB version")
+              matches = [m for m in TEXT.finditer(source) if PLACEHOLDER in m[2]]
+              if len(matches) != 1 or matches[0][2].count(PLACEHOLDER) != 1:
+                  raise ValueError("Expected exactly one board text with the PCB_VERSION placeholder")
+              match = matches[0]
+              result = source[:match.start(2)] + match[2].replace(PLACEHOLDER, version) + source[match.end(2):]
+              result, count = REV.subn(lambda m: m[1] + version + m[2], result)
+              if count != 1:
+                  raise ValueError("Expected exactly one PCB title-block revision")
+              return result
+          STAMP_PY
+          cat > "$RUNNER_TEMP/version.py" <<'VERSION_PY'
+          """Calculate a hardware release version from a PR marker and existing tags."""
+          import re
+          
+          VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+          
+          
+          def release_request(body):
+              tokens = re.findall(r"<semver:[^>\r\n]*>?", body, re.I)
+              if not tokens:
+                  return None
+              allowed = {"<semver:major>": "major", "<semver:minor>": "minor",
+                         "<semver:patch>": "patch"}
+              if (len(tokens) != 1 or tokens[0] not in allowed
+                      or tokens[0] not in [line.strip() for line in body.splitlines()]):
+                  raise ValueError("Expected one standalone <semver:major>, <semver:minor> or <semver:patch>")
+              return allowed[tokens[0]]
+          
+          
+          def next_version(kind, tags, initial="v0.1.0"):
+              if kind not in {"major", "minor", "patch"}:
+                  raise ValueError("Invalid version increment")
+              if not VERSION.fullmatch(initial):
+                  raise ValueError("Invalid initial release version")
+              versions = [tuple(map(int, match.groups())) for tag in tags
+                          if (match := VERSION.fullmatch(tag))]
+              if not versions:
+                  return initial
+              a, b, c = max(versions)
+              a, b, c = {"major": (a+1, 0, 0), "minor": (a, b+1, 0),
+                         "patch": (a, b, c+1)}[kind]
+              return f"v{a}.{b}.{c}"
+          VERSION_PY
+          cat > "$RUNNER_TEMP/resolve_version.py" <<'RESOLVE_PY'
+          import json
+          import os
+          import subprocess
+          from version import release_request, next_version
+          
+          with open(os.environ["GITHUB_EVENT_PATH"]) as f:
+              event = json.load(f)
+          kind = release_request((event.get("pull_request") or {}).get("body") or "")
+          tags = subprocess.check_output(["git", "-C", "project", "tag", "--list"], text=True).splitlines()
+          version = next_version(kind, tags, os.environ["INITIAL_VERSION"]) if kind else "DEV"
+          print(version)
+          RESOLVE_PY
+          PCB_VERSION=""
+          if [ "$STAMP_PCB" = true ]; then
+            PCB_VERSION="$(python3 "$RUNNER_TEMP/resolve_version.py")"
+            if [ "$PCB_VERSION" != DEV ]; then
+              DRC_POLICY=strict
+              ERC=true
+              DRC=true
+            fi
+          fi
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-            -v "$PWD/project:/work" -v "$RUNNER_TEMP/validate.py:/validate.py:ro" -w /work \
+            -v "$PWD/project:/work" -v "$RUNNER_TEMP/validate.py:/validate.py:ro" -v "$RUNNER_TEMP/stamp_pcb.py:/stamp_pcb.py:ro" -w /work \
             kicad/kicad:9.0.9-full python3 /validate.py \
-            --project="$PROJECT" --output=ci-output --erc="$ERC" --drc="$DRC" --drc-policy="$DRC_POLICY" --export-gerbers="$EXPORT_GERBERS" --export-drill="$EXPORT_DRILL" --export-svg="$EXPORT_SVG" --export-step="$EXPORT_STEP"
+            --project="$PROJECT" --output=ci-output --erc="$ERC" --drc="$DRC" --drc-policy="$DRC_POLICY" --export-gerbers="$EXPORT_GERBERS" --export-drill="$EXPORT_DRILL" --export-svg="$EXPORT_SVG" --export-step="$EXPORT_STEP" --pcb-version="$PCB_VERSION"
       - name: Validation summary
         if: always()
         run: |
