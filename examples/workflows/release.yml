@@ -1,0 +1,19 @@
+name: Hardware release
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  release:
+    uses: mahmutbegovic/kicad-ci/.github/workflows/release.yml@v0.1.0
+    with:
+      project: hardware/board.kicad_pro
+      initial-version: v0.1.0
+      # DRC policy for ordinary merges.
+      drc-policy: advisory
+      # Optional: JLCPCB assembly.
+      # engineering-bom: hardware/bom.csv
+      # Optional: manual assembly exceptions.
+      # manual-exceptions: hardware/manual.json
