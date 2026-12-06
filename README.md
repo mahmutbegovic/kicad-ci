@@ -15,6 +15,8 @@ jobs:
       erc: true
       drc: true
       drc-policy: advisory
+      # Default exports: ERC/DRC reports (when enabled), schematic PDF and PCB PDF.
+      # Optional exports below default to false.
       export-gerbers: true
       export-drill: true
       export-svg: true
