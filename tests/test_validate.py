@@ -16,7 +16,8 @@ class ValidationTests(unittest.TestCase):
     def test_embedded_version_modules_match_source(self):
         root = Path(__file__).resolve().parents[1]
         workflow = (root / ".github/workflows/validate.yml").read_text()
-        for name, delimiter in (("stamp_pcb.py", "STAMP_PY"), ("version.py", "VERSION_PY")):
+        for name, delimiter in (("stamp_pcb.py", "STAMP_PY"), ("version.py", "VERSION_PY"),
+                                ("jlcpcb.py", "JLCPCB_PY"), ("manufacture.py", "MANUFACTURE_PY")):
             embedded = workflow.split("<<'" + delimiter + "'\n", 1)[1].split("          " + delimiter + "\n", 1)[0]
             self.assertEqual("\n".join(line[10:] for line in embedded.splitlines()) + "\n",
                              (root / "scripts" / name).read_text())
