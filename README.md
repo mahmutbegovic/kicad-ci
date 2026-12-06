@@ -7,6 +7,38 @@ Reusable GitHub Actions workflows for KiCad 9.0.9 projects.
 - Semantic versioning and PCB version stamping
 - Manufacturing releases with optional JLCPCB assembly files
 
+## How it works
+
+The workflow follows a pull request based development process. During development, each PR runs design checks and generates files for review. When the design is ready for manufacturing, add a version marker to the PR description. Merging that PR creates a versioned hardware release.
+
+```mermaid
+flowchart TD
+    A[Open or update PR] --> B{Version marker?}
+    B -->|No| C[Run checks and generate review files]
+    B -->|Yes| D[Calculate version and stamp PCB]
+    D --> E[Strict ERC and DRC]
+    E --> F[Build candidate manufacturing ZIP]
+    C --> G[Review and merge PR]
+    F --> G
+    G --> H{Version marker?}
+    H -->|No| I[Check merged design and export review files]
+    H -->|Yes| J[Recalculate version from tags]
+    J --> K[Stamp and check exact merge commit]
+    K --> L[Build manufacturing ZIP]
+    L --> M[Create Git tag and GitHub release]
+```
+
+There are two reusable workflows:
+
+| Workflow | When it runs | Output |
+| --- | --- | --- |
+| `validate.yml` | PR opened, updated, reopened or edited | Review artifacts and, for release PRs, a candidate manufacturing ZIP |
+| `release.yml` | PR merged into the target branch | Review artifacts or a GitHub release with a manufacturing ZIP |
+
+With the release setup, ordinary PRs and merges use the PCB version `DEV`. Release PRs use a candidate version, such as `v0.1.1`. The candidate is available for inspection in GitHub Actions before merge. No tag or GitHub release is created at this stage.
+
+After merge, the release workflow builds the design again from the exact merge commit. It does not reuse the candidate ZIP. Publication runs only after strict checks and package generation succeed. The final ZIP is attached to the GitHub release.
+
 ## Setup
 
 Copy [hardware.yml](examples/workflows/hardware.yml) and, if you want automatic releases, [release.yml](examples/workflows/release.yml) into `.github/workflows/` in your repository.
@@ -26,7 +58,7 @@ Execution errors always fail the workflow. Reports and schematic and PCB PDFs ar
 
 ## PCB version and releases
 
-For stamping, add one silkscreen text containing `${PCB_VERSION}` and set a revision in the PCB title block. Enable `stamp-pcb` in the validation workflow. Stamping is required for automatic releases.
+For stamping, add one silkscreen text containing `${PCB_VERSION}` and set a revision in the PCB title block. Enable `stamp-pcb: true` in the validation workflow to check release candidates. The merge workflow always requires the placeholder and title-block revision, including for ordinary merges.
 
 Ordinary PRs use `DEV`. To request a release, add one of the following markers on its own line in the PR description:
 
@@ -36,9 +68,9 @@ Ordinary PRs use `DEV`. To request a release, add one of the following markers o
 
 The first release uses `initial-version` (default `v0.1.0`). Later releases increment the highest stable version tag.
 
-Release candidates run strict ERC and DRC and generate a manufacturing ZIP. After merge, the release workflow recalculates the version, checks the exact merge commit, stamps the PCB, builds the ZIP and publishes a GitHub release. The source PCB remains unchanged.
+For example, with the latest tag `v1.2.3`, a patch marker gives `v1.2.4`, a minor marker gives `v1.3.0`, and a major marker gives `v2.0.0`.
 
-Ordinary merges produce review artifacts. Merge release PRs one at a time. The merge workflow supports same-repository PRs only.
+Stamping takes place before checks and exports. The source PCB remains unchanged. Merge release PRs one at a time. The merge workflow supports same-repository PRs only. Direct pushes do not trigger it.
 
 ## JLCPCB assembly
 
