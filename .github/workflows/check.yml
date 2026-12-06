@@ -107,3 +107,41 @@ jobs:
           name: jlcpcb-test-package
           path: jlcpcb-test-output/
           if-no-files-found: warn
+  manufacture-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and inspect a fabrication release
+        run: |
+          set -euo pipefail
+          cp -r examples/minimal release-fixture
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("release-fixture/board.kicad_pcb")
+          s = p.read_text()
+          s = s.replace('    (36 "B.SilkS"', '    (34 "B.Paste" user)\n    (35 "F.Paste" user)\n    (36 "B.SilkS"')
+          s = s.replace('    (44 "Edge.Cuts" user)', '    (38 "B.Mask" user)\n    (39 "F.Mask" user)\n    (44 "Edge.Cuts" user)')
+          p.write_text(s)
+          PY
+          cp release-fixture/board.kicad_pcb "$RUNNER_TEMP/original.pcb"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD:/work" -w /work kicad/kicad:9.0.9-full \
+            python3 scripts/manufacture.py --project=release-fixture/board.kicad_pro \
+              --version=v0.1.0 --output=release-test --commit="$(git rev-parse HEAD)"
+          cmp release-fixture/board.kicad_pcb "$RUNNER_TEMP/original.pcb"
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("release-test/hardware-v0.1.0.zip") as z:
+              assert z.testzip() is None
+              assert z.read("version.txt") == b"v0.1.0\n"
+              assert z.read("pcb-version.txt") == b"v0.1.0\n"
+              assert b"Example v0.1.0" in z.read("board.kicad_pcb")
+              assert b'(rev "v0.1.0")' in z.read("board.kicad_pcb")
+              assert {"gerbers.zip", "erc.rpt", "drc.rpt", "pcb.step", "schematic.pdf", "pcb.pdf"} <= set(z.namelist())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: manufacturing-test
+          path: release-test/
+          if-no-files-found: warn
