@@ -1,12 +1,17 @@
 # kicad-ci
 
-Reusable GitHub Actions workflows for KiCad projects. Under development.
+Reusable GitHub Actions workflows for KiCad 9.0.9 projects.
 
-## Validation
+## PR checks
+
+Add `.github/workflows/hardware.yml` to your repository:
 
 ```yaml
-name: Hardware validation
-on: [pull_request]
+name: Hardware
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches: [main]
 jobs:
   validate:
     uses: mahmutbegovic/kicad-ci/.github/workflows/validate.yml@main
@@ -14,63 +19,89 @@ jobs:
       project: hardware/board.kicad_pro
       erc: true
       drc: true
-      # strict (default): DRC violations fail the workflow.
-      # advisory: DRC violations are reported without failing the workflow.
-      # KiCad execution errors fail the workflow in both modes.
+      # strict: fail on DRC violations (default).
+      # advisory: report violations without failing.
       drc-policy: advisory
-      # Optional: stamp the PCB before checks and exports.
-      # Requires one board text containing the PCB_VERSION placeholder.
-      stamp-pcb: true
-      initial-version: v0.1.0
-      # Default exports: ERC/DRC reports (when enabled), schematic PDF and PCB PDF.
-      # Optional exports below default to false.
+      # Default exports: enabled check reports, schematic and PCB PDFs.
+      # Optional exports default to false.
       export-gerbers: true
       export-drill: true
       export-svg: true
       export-step: true
+      # Optional PCB stamping, disabled by default.
+      stamp-pcb: true
+      initial-version: v0.1.0
+      # Optional: use the same assembly inputs as the release workflow.
+      engineering-bom: hardware/bom.csv
+      manual-exceptions: hardware/manual.json
 ```
 
-The branch reference above is for development only. When a stable version is published, pin the workflow to a release commit. The runner is embedded in the workflow and checked against its Python source by CI, so no separate tooling version is needed.
+KiCad reads the schematic, PCB and design rules from the project directory. Execution errors always fail the checks.
 
-The schematic and PCB must share the project basename. KiCad loads project-specific rules from `.kicad_pro` and `.kicad_dru`; these are not workflow inputs. ERC is strict when enabled. DRC is strict by default; advisory mode tolerates reported design violations, not CLI failures. PDF exports and reports are for engineering review only.
+## PCB version
 
-The current development version uses KiCad 9.0.9 and exports PCB review PDFs using the project's copper layer count. The `export-gerbers`, `export-drill`, `export-svg` and `export-step` inputs independently enable each additional export. These are review artifacts, even if validation passes. These four exports are disabled by default; an export failure fails the workflow. Manufacturing release automation is not implemented yet.
+To enable stamping, add one silkscreen text containing `${PCB_VERSION}` and set a revision in the PCB title block. Normal PRs use `DEV`.
 
-## PCB version stamping
-
-Set `stamp-pcb: true` and add one PCB silkscreen text containing `${PCB_VERSION}`, for example `Example ${PCB_VERSION}`. Set a revision in the PCB title block. The workflow replaces the placeholder and revision with `DEV` for ordinary checks or the candidate version for a pull request containing exactly one standalone marker:
+To request a release, put one of these markers on its own line in the PR description:
 
 - `<semver:major>`
 - `<semver:minor>`
 - `<semver:patch>`
 
-The first candidate is `initial-version` (default `v0.1.0`); subsequent candidates increment the highest stable `vX.Y.Z` tag. Candidate checks force ERC and strict DRC. Stamping runs before validation and exports; the source PCB is restored and the stamped PCB and version are archived. No tag or release is created by validation. The version is recalculated by the future release workflow after merge.
+The first release uses `initial-version`. Later releases increment the highest stable version tag. Release candidates with stamping enabled use strict ERC and DRC and build a manufacturing ZIP. The source PCB is not changed.
 
-## JLCPCB packaging
+## Manufacturing releases
 
-The package converter is currently a standalone script, intended to be called by the manufacturing release workflow after strict validation. Run inside the KiCad 9.0.9 container:
+Add `.github/workflows/release.yml`:
 
-```bash
-python3 scripts/jlcpcb.py \
-  --board board.kicad_pcb \
-  --bom engineering.csv \
-  --pos placement.csv \
-  --gerbers gerbers/ \
-  --output jlcpcb/
+```yaml
+name: Hardware release
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  release:
+    uses: mahmutbegovic/kicad-ci/.github/workflows/release.yml@main
+    with:
+      project: hardware/board.kicad_pro
+      initial-version: v0.1.0
+      # DRC policy for ordinary merges.
+      drc-policy: advisory
+      # Optional: JLCPCB assembly.
+      engineering-bom: hardware/bom.csv
+      # Optional: manual assembly exceptions.
+      manual-exceptions: hardware/manual.json
 ```
 
-The engineering BOM contains one row per component with columns `Ref,Value,Footprint,MPN,LCSC,DNP`. The PCB determines assembly type, board side and DNP status. Both SMT and THT are included by default, unless excluded from the BOM or marked DNP in KiCad. PCB values, footprint names, BOM references and placement references must agree.
+Merge a PR with a version marker to create a release. The workflow checks the exact merge commit, recalculates the version, stamps the PCB and runs strict ERC and DRC. It publishes a ZIP with Gerbers, drills, drawings, STEP, stamped PCB and version information. Ordinary merges produce review artifacts only.
 
-For components installed manually, pass `--manual-exceptions exceptions.json`. The JSON maps component references to nonempty reasons, for example:
+Use matching project, initial-version and assembly inputs in both workflows. Stamping is required for releases. Merge release PRs one at a time. Only same-repository PRs are supported by the merge workflow.
+
+## JLCPCB assembly
+
+Set `engineering-bom` to a CSV with one row per component:
+
+```csv
+Ref,Value,Footprint,MPN,LCSC,DNP
+```
+
+Use `yes` or `no` for DNP. SMT and THT are included unless marked DNP, excluded from the BOM or listed as manual exceptions.
+
+For manual assembly, use a JSON file with references and reasons:
 
 ```json
 {"J1": "Installed after enclosure assembly"}
 ```
 
-The output contains `gerbers.zip`, `bom.csv` and `cpl.csv`. A separate manual-assembly BOM is generated only if there are actual exceptions. Use KiCad position CSV exports with both sides, millimetres and DNP excluded. Gerbers must include all copper, mask, paste, silkscreen and outline layers, plus drill files. The converter expects Protel extensions.
+The release contains `jlcpcb/gerbers.zip`, `bom.csv` and `cpl.csv`. Manual assembly files are included only when needed. Without an engineering BOM, the release contains a fabrication ZIP without assembly files.
 
-Verify part availability, supplier assembly eligibility, component rotation, placement coordinates and manufacturing settings in the supplier preview before ordering. The converter does not validate these against the supplier's current catalog. It does not by itself run ERC or DRC or establish manufacturing readiness.
+Check the supplier preview, component availability, rotation and order settings before ordering.
 
 ## Development
 
-Run `python3 -m unittest discover -s tests -v` from the repository root. CI also runs actionlint, calls the reusable workflow on the synthetic fixture in `examples/minimal`, and checks strict, advisory and skipped validation against a deliberately invalid board. The fixture is not a functional circuit.
+Run `python3 -m unittest discover -s tests -v`. CI also runs KiCad integration tests using synthetic boards.
+
+The workflows are under development. Pin to a release commit when a stable version is available.
