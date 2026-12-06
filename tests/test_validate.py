@@ -6,6 +6,13 @@ from scripts.validate import passed, project_files
 
 
 class ValidationTests(unittest.TestCase):
+    def test_embedded_runner_matches_source(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/validate.yml").read_text()
+        embedded = workflow.split("<<'PYTHON'\n", 1)[1].split("          PYTHON\n", 1)[0]
+        self.assertEqual("\n".join(line[10:] for line in embedded.splitlines()) + "\n",
+                         (root / "scripts/validate.py").read_text())
+
     def test_drc_policy(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "drc.rpt"
