@@ -27,6 +27,18 @@ class PackagingTests(unittest.TestCase):
         self.assertIn(("R2", "10", "-20", "270.000000", "Bottom"), cpl)
         self.assertEqual({r for row in bom for r in row[1].split(",")}, {"R1", "R2", "J1"})
 
+    def test_group_identical_parts_with_different_values(self):
+        self.parts["R2"] = ("smt", "Bottom", "Feedback", "R_0603")
+        self.bom["R2"]["Value"] = "Feedback"
+        bom, cpl, _ = prepare(self.bom, self.pos, self.parts, {})
+        self.assertEqual(len(bom), 2)
+        self.assertIn(("10k", "R1,R2", "R_0603", "C123"), bom)
+        self.assertEqual(len(cpl), 3)
+        # Value consistency is still checked per reference.
+        self.bom["R2"]["Value"] = "Wrong"
+        with self.assertRaises(ValueError):
+            prepare(self.bom, self.pos, self.parts, {})
+
     def test_manual_exception(self):
         self.bom["J1"]["LCSC"] = ""
         del self.pos["J1"]
