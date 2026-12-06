@@ -46,6 +46,31 @@ Set `stamp-pcb: true` and add one PCB silkscreen text containing `${PCB_VERSION}
 
 The first candidate is `initial-version` (default `v0.1.0`); subsequent candidates increment the highest stable `vX.Y.Z` tag. Candidate checks force ERC and strict DRC. Stamping runs before validation and exports; the source PCB is restored and the stamped PCB and version are archived. No tag or release is created by validation. The version is recalculated by the future release workflow after merge.
 
+## JLCPCB packaging
+
+The package converter is currently a standalone script, intended to be called by the manufacturing release workflow after strict validation. Run inside the KiCad 9.0.9 container:
+
+```bash
+python3 scripts/jlcpcb.py \
+  --board board.kicad_pcb \
+  --bom engineering.csv \
+  --pos placement.csv \
+  --gerbers gerbers/ \
+  --output jlcpcb/
+```
+
+The engineering BOM contains one row per component with columns `Ref,Value,Footprint,MPN,LCSC,DNP`. The PCB determines assembly type, board side and DNP status. Both SMT and THT are included by default, unless excluded from the BOM or marked DNP in KiCad. PCB values, footprint names, BOM references and placement references must agree.
+
+For components installed manually, pass `--manual-exceptions exceptions.json`. The JSON maps component references to nonempty reasons, for example:
+
+```json
+{"J1": "Installed after enclosure assembly"}
+```
+
+The output contains `gerbers.zip`, `bom.csv` and `cpl.csv`. A separate manual-assembly BOM is generated only if there are actual exceptions. Use KiCad position CSV exports with both sides, millimetres and DNP excluded. Gerbers must include all copper, mask, paste, silkscreen and outline layers, plus drill files. The converter expects Protel extensions.
+
+Verify part availability, supplier assembly eligibility, component rotation, placement coordinates and manufacturing settings in the supplier preview before ordering. The converter does not validate these against the supplier's current catalog. It does not by itself run ERC or DRC or establish manufacturing readiness.
+
 ## Development
 
 Run `python3 -m unittest discover -s tests -v` from the repository root. CI also runs actionlint, calls the reusable workflow on the synthetic fixture in `examples/minimal`, and checks strict, advisory and skipped validation against a deliberately invalid board. The fixture is not a functional circuit.
