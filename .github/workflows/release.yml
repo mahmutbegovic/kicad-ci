@@ -552,4 +552,6 @@ jobs:
               assert z.read("pcb-version.txt").decode().strip() == version
               assert z.read("commit.txt").decode().strip() == commit
           PY
-          gh release create "$VERSION" "release/hardware-$VERSION.zip" --target "$COMMIT" --title "$VERSION" --notes "Hardware release from $COMMIT"
+          # Create a new tag atomically; never attach a release to an existing tag.
+          gh api --method POST "repos/$GH_REPO/git/refs" -f "ref=refs/tags/$VERSION" -f "sha=$COMMIT"
+          gh release create "$VERSION" "release/hardware-$VERSION.zip" --verify-tag --title "$VERSION" --notes "Hardware release from $COMMIT"
