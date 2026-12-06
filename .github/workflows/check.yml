@@ -21,7 +21,10 @@ jobs:
       erc: true
       drc: true
       drc-policy: strict
-      extended-exports: true
+      export-gerbers: true
+      export-drill: true
+      export-svg: true
+      export-step: true
   inspect-exports:
     needs: integration
     runs-on: ubuntu-latest
@@ -68,6 +71,9 @@ jobs:
               python3 /scripts/validate.py --project board.kicad_pro --output skipped --drc false --erc false
               grep -F "| DRC | Skipped |" skipped/summary.md
               grep -F "| ERC | Skipped |" skipped/summary.md
+              test ! -e skipped/review-gerbers
+              test ! -e skipped/pcb.step
+              test ! -e skipped/F.Cu.svg
             '
       - uses: actions/upload-artifact@v4
         if: always()
