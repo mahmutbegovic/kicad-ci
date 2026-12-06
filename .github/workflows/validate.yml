@@ -18,6 +18,8 @@ on:
         description: strict fails on violations; advisory reports violations.
         type: string
         default: strict
+      # Default exports: reports for enabled checks, schematic PDF and PCB PDF.
+      # Each optional export below defaults to false.
       export-gerbers:
         description: Generate review Gerber files.
         type: boolean
