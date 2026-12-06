@@ -25,8 +25,7 @@ flowchart TD
     G --> H{Version marker?}
     H -->|No| I[ERC and configurable DRC policy]
     I --> P[Generate review files]
-    H -->|Yes| J[Check out merge commit]
-    J --> K[Calculate release version and stamp PCB]
+    H -->|Yes| K[Calculate release version and stamp PCB]
     K --> N[Strict ERC and DRC]
     N --> R[Export Gerbers, drills and optional JLCPCB BOM/CPL]
     R --> L[Package manufacturing files for release]
