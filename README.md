@@ -14,6 +14,9 @@ jobs:
       project: hardware/board.kicad_pro
       erc: true
       drc: true
+      # strict (default): DRC violations fail the workflow.
+      # advisory: DRC violations are reported without failing the workflow.
+      # KiCad execution errors fail the workflow in both modes.
       drc-policy: advisory
       # Default exports: ERC/DRC reports (when enabled), schematic PDF and PCB PDF.
       # Optional exports below default to false.
