@@ -22,7 +22,28 @@ def project_files(root, project):
     return paths[1:]
 
 
-def validate(root, project, output, erc, drc, policy):
+def review_commands(pcb, output, extended):
+    """Use the actual copper stack, including inner layers."""
+    import pcbnew
+    board = pcbnew.LoadBoard(str(pcb))
+    # KiCad CLI expects canonical layer names, not user-defined layer names.
+    count = board.GetCopperLayerCount()
+    copper = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, count - 1)] + ["B.Cu"]
+    drawings = copper + ["F.Silkscreen", "B.Silkscreen"]
+    yield ["pcb", "export", "pdf", "--layers", ",".join(drawings + ["Edge.Cuts"])], output / "pcb.pdf"
+    if not extended:
+        return
+    gerbers = output / "review-gerbers"
+    gerbers.mkdir()
+    yield ["pcb", "export", "gerbers", "--layers",
+           ",".join(drawings + ["F.Mask", "B.Mask", "F.Paste", "B.Paste", "Edge.Cuts"])], gerbers
+    yield ["pcb", "export", "drill"], gerbers
+    for layer in drawings:
+        yield ["pcb", "export", "svg", "--layers", layer + ",Edge.Cuts", "--mode-single"], output / (layer + ".svg")
+    yield ["pcb", "export", "step", "--subst-models"], output / "pcb.step"
+
+
+def validate(root, project, output, erc, drc, policy, extended=False):
     sch, pcb = project_files(root, project)
     output.mkdir(parents=True, exist_ok=False)
     failed = False
@@ -53,14 +74,19 @@ def validate(root, project, output, erc, drc, policy):
             result = "Passed" if code == 0 else ("Advisory violations" if ok else f"Failed (exit {code})")
             results.append(f"| {label} | {result} |")
             failed |= not ok
-        for command, filename, path in (
-            (["sch", "export", "pdf"], "schematic.pdf", sch),
-            (["pcb", "export", "pdf", "--layers", "F.Cu,B.Cu,F.SilkS,B.SilkS,Edge.Cuts"], "pcb.pdf", pcb),
-        ):
-            code = subprocess.run(["kicad-cli", *command, "-o", str(output / filename), path.name],
+        commands = [(["sch", "export", "pdf"], output / "schematic.pdf", sch)]
+        commands.extend((command, target, pcb) for command, target in review_commands(pcb, output, extended))
+        for command, target, path in commands:
+            destination = str(target) + ("/" if target.is_dir() else "")
+            code = subprocess.run(["kicad-cli", *command, "-o", destination, path.name],
                                   cwd=path.parent, env=env).returncode
-            failed |= code != 0
-            results.append(f"| {filename} | {'Passed' if code == 0 else 'Failed'} |")
+            ok = code == 0 and (any(target.iterdir()) if target.is_dir() else
+                                target.is_file() and target.stat().st_size > 0)
+            failed |= not ok
+            results.append(f"| {' '.join(command[:3])}: {target.name} | {'Passed' if ok else 'Failed'} |")
+        if extended:
+            (output / "review-gerbers" / "README.txt").write_text(
+                "REVIEW ONLY - NOT FOR FABRICATION\\n")
     (output / "summary.md").write_text("## KiCad validation\n\n| Check | Result |\n| --- | --- |\n" + "\n".join(results) + "\n")
     (output / "README.txt").write_text("Engineering review only. Not a manufacturing release.\n")
     return int(failed)
@@ -73,9 +99,10 @@ def main():
     parser.add_argument("--erc", choices=["true", "false"], default="true")
     parser.add_argument("--drc", choices=["true", "false"], default="true")
     parser.add_argument("--drc-policy", choices=["strict", "advisory"], default="strict")
+    parser.add_argument("--extended-exports", choices=["true", "false"], default="false")
     args = parser.parse_args()
     return validate(Path.cwd().resolve(), args.project, args.output.resolve(),
-                    args.erc == "true", args.drc == "true", args.drc_policy)
+                    args.erc == "true", args.drc == "true", args.drc_policy, args.extended_exports == "true")
 
 
 if __name__ == "__main__":
