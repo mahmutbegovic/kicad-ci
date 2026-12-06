@@ -22,10 +22,11 @@ flowchart TD
     F --> G
     G --> H{Version marker?}
     H -->|No| I[Check merged design and export review files]
-    H -->|Yes| J[Recalculate version from tags]
-    J --> K[Stamp and check exact merge commit]
-    K --> L[Build manufacturing ZIP]
-    L --> M[Create Git tag and GitHub release]
+    H -->|Yes| J[Check out merge commit]
+    J --> K[Calculate release version and stamp PCB]
+    K --> N[Strict ERC and DRC]
+    N --> L[Build manufacturing ZIP]
+    L --> M[Publish GitHub release and tag]
 ```
 
 There are two reusable workflows:
