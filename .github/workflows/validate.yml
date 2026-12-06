@@ -1,0 +1,60 @@
+name: KiCad validation
+on:
+  workflow_call:
+    inputs:
+      project:
+        description: Path to the KiCad project file in the caller repository.
+        required: true
+        type: string
+      erc:
+        description: Run electrical rules check.
+        type: boolean
+        default: true
+      drc:
+        description: Run design rules check.
+        type: boolean
+        default: true
+      drc-policy:
+        description: strict fails on violations; advisory reports violations.
+        type: string
+        default: strict
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mahmutbegovic/kicad-ci
+          ref: feature/validation
+          path: tooling
+          persist-credentials: false
+      - name: Run ERC, DRC and review exports
+        env:
+          PROJECT: ${{ inputs.project }}
+          ERC: ${{ inputs.erc }}
+          DRC: ${{ inputs.drc }}
+          DRC_POLICY: ${{ inputs.drc-policy }}
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD/project:/work" -v "$PWD/tooling:/tooling:ro" -w /work \
+            kicad/kicad:9.0.9-full python3 /tooling/scripts/validate.py \
+            --project="$PROJECT" --output=ci-output --erc="$ERC" --drc="$DRC" --drc-policy="$DRC_POLICY"
+      - name: Validation summary
+        if: always()
+        run: |
+          if test -f project/ci-output/summary.md; then
+            cat project/ci-output/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kicad-review
+          path: project/ci-output/
+          if-no-files-found: warn
+          retention-days: 14
