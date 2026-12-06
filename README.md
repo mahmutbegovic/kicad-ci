@@ -31,6 +31,9 @@ jobs:
       # Optional PCB stamping, disabled by default.
       stamp-pcb: true
       initial-version: v0.1.0
+      # Optional: use the same assembly inputs as the release workflow.
+      engineering-bom: hardware/bom.csv
+      manual-exceptions: hardware/manual.json
 ```
 
 KiCad reads the schematic, PCB and design rules from the project directory. Execution errors always fail the checks.
@@ -45,7 +48,7 @@ To request a release, put one of these markers on its own line in the PR descrip
 - `<semver:minor>`
 - `<semver:patch>`
 
-The first release uses `initial-version`. Later releases increment the highest stable version tag. Release candidates with stamping enabled use strict ERC and DRC. The source PCB is not changed.
+The first release uses `initial-version`. Later releases increment the highest stable version tag. Release candidates with stamping enabled use strict ERC and DRC and build a manufacturing ZIP. The source PCB is not changed.
 
 ## Manufacturing releases
 
@@ -75,7 +78,7 @@ jobs:
 
 Merge a PR with a version marker to create a release. The workflow checks the exact merge commit, recalculates the version, stamps the PCB and runs strict ERC and DRC. It publishes a ZIP with Gerbers, drills, drawings, STEP, stamped PCB and version information. Ordinary merges produce review artifacts only.
 
-Use matching project and initial-version inputs in both workflows. Stamping is required for releases. Merge release PRs one at a time. Only same-repository PRs are supported by the merge workflow.
+Use matching project, initial-version and assembly inputs in both workflows. Stamping is required for releases. Merge release PRs one at a time. Only same-repository PRs are supported by the merge workflow.
 
 ## JLCPCB assembly
 
