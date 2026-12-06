@@ -13,6 +13,14 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual("\n".join(line[10:] for line in embedded.splitlines()) + "\n",
                          (root / "scripts/validate.py").read_text())
 
+    def test_embedded_version_modules_match_source(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/validate.yml").read_text()
+        for name, delimiter in (("stamp_pcb.py", "STAMP_PY"), ("version.py", "VERSION_PY")):
+            embedded = workflow.split("<<'" + delimiter + "'\n", 1)[1].split("          " + delimiter + "\n", 1)[0]
+            self.assertEqual("\n".join(line[10:] for line in embedded.splitlines()) + "\n",
+                             (root / "scripts" / name).read_text())
+
     def test_drc_policy(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "drc.rpt"
