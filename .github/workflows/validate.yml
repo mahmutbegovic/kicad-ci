@@ -397,7 +397,7 @@ jobs:
               cpl = []
               for ref in sorted(assembled):
                   row = bom[ref]
-                  groups[(row["LCSC"].strip(), row["Footprint"].strip(), row["MPN"].strip(), row["Value"].strip())].append(ref)
+                  groups[(row["LCSC"].strip(), row["Footprint"].strip(), row["MPN"].strip())].append(ref)
                   placement = pos[ref]
                   side = {"top": "Top", "front": "Top", "bottom": "Bottom", "back": "Bottom"}.get(placement["Side"].strip().lower())
                   if side != parts[ref][1]:
@@ -406,8 +406,8 @@ jobs:
                   if not all(math.isfinite(v) for v in (x, y, rot)):
                       raise ValueError(f"{ref}: non-finite placement")
                   cpl.append((ref, placement["PosX"], placement["PosY"], f"{rot % 360:.6f}", side))
-              grouped = [(value, ",".join(refs), fp.split(":")[-1], lcsc)
-                         for (lcsc, fp, mpn, value), refs in sorted(groups.items())]
+              grouped = [(bom[refs[0]]["Value"], ",".join(refs), fp.split(":")[-1], lcsc)
+                         for (lcsc, fp, mpn), refs in sorted(groups.items())]
               manual_rows = [(ref, parts[ref][1], bom[ref]["Value"], bom[ref]["MPN"], bom[ref]["Footprint"], manual[ref])
                              for ref in sorted(manual)]
               return grouped, cpl, manual_rows
