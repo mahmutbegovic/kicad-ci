@@ -78,9 +78,11 @@ def validate(root, project, output, erc, drc, policy, extended=False):
         commands.extend((command, target, pcb) for command, target in review_commands(pcb, output, extended))
         for command, target, path in commands:
             destination = str(target) + ("/" if target.is_dir() else "")
+            before = set(target.iterdir()) if target.is_dir() else set()
             code = subprocess.run(["kicad-cli", *command, "-o", destination, path.name],
                                   cwd=path.parent, env=env).returncode
-            ok = code == 0 and (any(target.iterdir()) if target.is_dir() else
+            ok = code == 0 and (any(p.is_file() and p.stat().st_size > 0
+                                    for p in set(target.iterdir()) - before) if target.is_dir() else
                                 target.is_file() and target.stat().st_size > 0)
             failed |= not ok
             results.append(f"| {' '.join(command[:3])}: {target.name} | {'Passed' if ok else 'Failed'} |")
