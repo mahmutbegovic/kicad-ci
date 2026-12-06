@@ -22,7 +22,7 @@ def project_files(root, project):
     return paths[1:]
 
 
-def review_commands(pcb, output, extended):
+def review_commands(pcb, output, export_gerbers, export_drill, export_svg, export_step):
     """Use the actual copper stack, including inner layers."""
     import pcbnew
     board = pcbnew.LoadBoard(str(pcb))
@@ -31,19 +31,23 @@ def review_commands(pcb, output, extended):
     copper = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, count - 1)] + ["B.Cu"]
     drawings = copper + ["F.Silkscreen", "B.Silkscreen"]
     yield ["pcb", "export", "pdf", "--layers", ",".join(drawings + ["Edge.Cuts"])], output / "pcb.pdf"
-    if not extended:
-        return
-    gerbers = output / "review-gerbers"
-    gerbers.mkdir()
-    yield ["pcb", "export", "gerbers", "--layers",
-           ",".join(drawings + ["F.Mask", "B.Mask", "F.Paste", "B.Paste", "Edge.Cuts"])], gerbers
-    yield ["pcb", "export", "drill"], gerbers
-    for layer in drawings:
-        yield ["pcb", "export", "svg", "--layers", layer + ",Edge.Cuts", "--mode-single"], output / (layer + ".svg")
-    yield ["pcb", "export", "step", "--subst-models"], output / "pcb.step"
+    if export_gerbers or export_drill:
+        gerbers = output / "review-gerbers"
+        gerbers.mkdir()
+        if export_gerbers:
+            yield ["pcb", "export", "gerbers", "--layers",
+                   ",".join(drawings + ["F.Mask", "B.Mask", "F.Paste", "B.Paste", "Edge.Cuts"])], gerbers
+        if export_drill:
+            yield ["pcb", "export", "drill"], gerbers
+    if export_svg:
+        for layer in drawings:
+            yield ["pcb", "export", "svg", "--layers", layer + ",Edge.Cuts", "--mode-single"], output / (layer + ".svg")
+    if export_step:
+        yield ["pcb", "export", "step", "--subst-models"], output / "pcb.step"
 
 
-def validate(root, project, output, erc, drc, policy, extended=False):
+def validate(root, project, output, erc, drc, policy, export_gerbers=False, export_drill=False,
+             export_svg=False, export_step=False):
     sch, pcb = project_files(root, project)
     output.mkdir(parents=True, exist_ok=False)
     failed = False
@@ -75,7 +79,7 @@ def validate(root, project, output, erc, drc, policy, extended=False):
             results.append(f"| {label} | {result} |")
             failed |= not ok
         commands = [(["sch", "export", "pdf"], output / "schematic.pdf", sch)]
-        commands.extend((command, target, pcb) for command, target in review_commands(pcb, output, extended))
+        commands.extend((command, target, pcb) for command, target in review_commands(pcb, output, export_gerbers, export_drill, export_svg, export_step))
         for command, target, path in commands:
             destination = str(target) + ("/" if target.is_dir() else "")
             before = set(target.iterdir()) if target.is_dir() else set()
@@ -86,9 +90,9 @@ def validate(root, project, output, erc, drc, policy, extended=False):
                                 target.is_file() and target.stat().st_size > 0)
             failed |= not ok
             results.append(f"| {' '.join(command[:3])}: {target.name} | {'Passed' if ok else 'Failed'} |")
-        if extended:
+        if export_gerbers or export_drill:
             (output / "review-gerbers" / "README.txt").write_text(
-                "REVIEW ONLY - NOT FOR FABRICATION\\n")
+                "REVIEW ONLY - NOT FOR FABRICATION\n")
     (output / "summary.md").write_text("## KiCad validation\n\n| Check | Result |\n| --- | --- |\n" + "\n".join(results) + "\n")
     (output / "README.txt").write_text("Engineering review only. Not a manufacturing release.\n")
     return int(failed)
@@ -101,10 +105,13 @@ def main():
     parser.add_argument("--erc", choices=["true", "false"], default="true")
     parser.add_argument("--drc", choices=["true", "false"], default="true")
     parser.add_argument("--drc-policy", choices=["strict", "advisory"], default="strict")
-    parser.add_argument("--extended-exports", choices=["true", "false"], default="false")
+    for export in ("gerbers", "drill", "svg", "step"):
+        parser.add_argument("--export-" + export, choices=["true", "false"], default="false")
     args = parser.parse_args()
     return validate(Path.cwd().resolve(), args.project, args.output.resolve(),
-                    args.erc == "true", args.drc == "true", args.drc_policy, args.extended_exports == "true")
+                    args.erc == "true", args.drc == "true", args.drc_policy,
+                    args.export_gerbers == "true", args.export_drill == "true",
+                    args.export_svg == "true", args.export_step == "true")
 
 
 if __name__ == "__main__":
