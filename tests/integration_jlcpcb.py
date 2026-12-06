@@ -14,6 +14,10 @@ from scripts.jlcpcb import package
 out = ROOT / "jlcpcb-test-output"
 out.mkdir()
 source = (ROOT / "examples/minimal/board.kicad_pcb").read_text()
+# The minimal review fixture enables only copper, silkscreen and outline.
+# Enable fabrication layers explicitly for this assembly fixture.
+source = source.replace('    (36 "B.SilkS"', '    (34 "B.Paste" user)\n    (35 "F.Paste" user)\n    (36 "B.SilkS"')
+source = source.replace('    (44 "Edge.Cuts" user)', '    (38 "B.Mask" user)\n    (39 "F.Mask" user)\n    (44 "Edge.Cuts" user)\n    (48 "B.Fab" user)\n    (49 "F.Fab" user)')
 rows = []
 footprints = []
 for ref, value, library, name, x, bottom, dnp in (
