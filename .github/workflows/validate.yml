@@ -6,6 +6,10 @@ on:
         description: Path to the KiCad project file in the caller repository.
         required: true
         type: string
+      tooling-ref:
+        description: Same immutable commit or release tag as the called workflow.
+        required: true
+        type: string
       erc:
         description: Run electrical rules check.
         type: boolean
@@ -31,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: mahmutbegovic/kicad-ci
-          ref: feature/validation
+          ref: ${{ inputs.tooling-ref }}
           path: tooling
           persist-credentials: false
       - name: Run ERC, DRC and review exports
