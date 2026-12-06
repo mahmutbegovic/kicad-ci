@@ -21,6 +21,7 @@ jobs:
       erc: true
       drc: true
       drc-policy: strict
+      stamp-pcb: true
       export-gerbers: true
       export-drill: true
       export-svg: true
@@ -39,6 +40,11 @@ jobs:
           for file in schematic.pdf pcb.pdf pcb.step F.Cu.svg B.Cu.svg F.Silkscreen.svg B.Silkscreen.svg; do
             test -s "review/$file"
           done
+          test -s review/pcb-version.txt
+          grep -Fx DEV review/pcb-version.txt || grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' review/pcb-version.txt
+          test -s review/board.kicad_pcb
+          grep -F "Example $(cat review/pcb-version.txt)" review/board.kicad_pcb
+          grep -F "(rev \"$(cat review/pcb-version.txt)\")" review/board.kicad_pcb
           test -s review/review-gerbers/README.txt
           grep -F 'REVIEW ONLY' review/review-gerbers/README.txt
           # KiCad uses Protel extensions for Gerbers by default.

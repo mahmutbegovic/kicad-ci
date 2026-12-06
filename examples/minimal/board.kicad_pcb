@@ -3,6 +3,9 @@
   (generator "pcbnew")
   (general (thickness 1.6))
   (paper "A4")
+  (title_block
+    (rev "DEV")
+  )
   (layers
     (0 "F.Cu" signal)
     (31 "B.Cu" signal)
@@ -11,6 +14,9 @@
     (44 "Edge.Cuts" user)
   )
   (setup (pad_to_mask_clearance 0))
+  (gr_text "Example ${PCB_VERSION}" (at 110 110) (layer "F.SilkS")
+    (uuid "bb640821-41c6-4b49-9c13-0b43b2f78003")
+    (effects (font (size 1 1) (thickness 0.15))))
   (gr_rect (start 100 100) (end 120 120)
     (stroke (width 0.05) (type default))
     (fill none) (layer "Edge.Cuts")
