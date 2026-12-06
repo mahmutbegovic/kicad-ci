@@ -41,8 +41,13 @@ jobs:
           done
           test -s review/review-gerbers/README.txt
           grep -F 'REVIEW ONLY' review/review-gerbers/README.txt
-          find review/review-gerbers -name '*.gbr' -size +0c | grep .
-          find review/review-gerbers -name '*.drl' -size +0c | grep .
+          # KiCad uses Protel extensions for Gerbers by default.
+          for ext in gtl gbl gto gbo gm1; do
+            test "$(find review/review-gerbers -type f -name "*.$ext" -size +0c | wc -l)" -eq 1 || {
+              echo "Missing or duplicate Gerber layer: .$ext"; exit 1;
+            }
+          done
+          find review/review-gerbers -type f -name '*.drl' -size +0c | grep .
   policy-integration:
     runs-on: ubuntu-latest
     steps:
