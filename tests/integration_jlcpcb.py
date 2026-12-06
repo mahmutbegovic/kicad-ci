@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 from zipfile import ZipFile
 
-import pcbnew
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -14,30 +13,34 @@ from scripts.jlcpcb import package
 
 out = ROOT / "jlcpcb-test-output"
 out.mkdir()
-board = pcbnew.LoadBoard(str(ROOT / "examples/minimal/board.kicad_pcb"))
+source = (ROOT / "examples/minimal/board.kicad_pcb").read_text()
 rows = []
+footprints = []
 for ref, value, library, name, x, bottom, dnp in (
     ("R1", "10k", "Resistor_SMD", "R_0603_1608Metric", 104, False, False),
     ("R2", "10k", "Resistor_SMD", "R_0603_1608Metric", 107, True, False),
     ("J1", "Header", "Connector_PinHeader_2.54mm", "PinHeader_1x02_P2.54mm_Vertical", 112, False, False),
     ("R3", "10k", "Resistor_SMD", "R_0603_1608Metric", 116, False, True),
 ):
-    fp = pcbnew.FootprintLoad("/usr/share/kicad/footprints/" + library + ".pretty", name)
-    if fp is None:
-        raise RuntimeError("Could not load " + name)
-    fp.SetReference(ref)
-    fp.SetValue(value)
-    fp.SetFPID(pcbnew.LIB_ID(library, name))
-    fp.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(105)))
-    if bottom:
-        fp.Flip(fp.GetPosition(), False)
+    side = "B" if bottom else "F"
+    attr = "through_hole" if ref == "J1" else "smd"
     if dnp:
-        fp.SetAttributes(fp.GetAttributes() | pcbnew.FP_DNP)
-    board.Add(fp)
+        attr += " dnp"
+    if ref == "J1":
+        pads = '(pad "1" thru_hole rect (at 0 0) (size 1.7 1.7) (drill 1) (layers "*.Cu" "*.Mask")) (pad "2" thru_hole circle (at 0 2.54) (size 1.7 1.7) (drill 1) (layers "*.Cu" "*.Mask"))'
+    else:
+        pads = " ".join(f'(pad "{n}" smd rect (at {dx} 0) (size 0.9 0.9) (layers "{side}.Cu" "{side}.Paste" "{side}.Mask"))' for n, dx in ((1, -0.8), (2, 0.8)))
+    footprints.append(f'''(footprint "{library}:{name}" (layer "{side}.Cu") (at {x} 105)
+      (property "Reference" "{ref}" (at 0 -2) (layer "{side}.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "{value}" (at 0 2) (layer "{side}.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (attr {attr})
+      {pads}
+    )''')
     rows.append([ref, value, library + ":" + name, "TEST-" + value,
                  "C123" if value == "10k" else "C456", "yes" if dnp else "no"])
 board_path = out / "board.kicad_pcb"
-pcbnew.SaveBoard(str(board_path), board)
+board_path.write_text(source.rstrip()[:-1] + "\n".join(footprints) + "\n)\n")
+print("Synthetic board written", flush=True)
 bom = out / "engineering.csv"
 with bom.open("w", newline="") as f:
     writer = csv.writer(f)
