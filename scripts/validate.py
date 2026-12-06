@@ -4,6 +4,12 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from contextlib import contextmanager
+
+try:
+    from .stamp_pcb import stamp
+except ImportError:
+    from stamp_pcb import stamp
 
 
 def passed(code, policy, report):
@@ -98,6 +104,17 @@ def validate(root, project, output, erc, drc, policy, export_gerbers=False, expo
     return int(failed)
 
 
+@contextmanager
+def stamped_board(pcb, version):
+    original = pcb.read_bytes()
+    updated = stamp(original.decode("utf-8"), version).encode("utf-8")
+    try:
+        pcb.write_bytes(updated)
+        yield
+    finally:
+        pcb.write_bytes(original)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", required=True)
@@ -107,11 +124,23 @@ def main():
     parser.add_argument("--drc-policy", choices=["strict", "advisory"], default="strict")
     for export in ("gerbers", "drill", "svg", "step"):
         parser.add_argument("--export-" + export, choices=["true", "false"], default="false")
+    parser.add_argument("--pcb-version", default="")
     args = parser.parse_args()
-    return validate(Path.cwd().resolve(), args.project, args.output.resolve(),
-                    args.erc == "true", args.drc == "true", args.drc_policy,
-                    args.export_gerbers == "true", args.export_drill == "true",
-                    args.export_svg == "true", args.export_step == "true")
+    root = Path.cwd().resolve()
+    output = args.output.resolve()
+    def run():
+        return validate(root, args.project, output,
+                        args.erc == "true", args.drc == "true", args.drc_policy,
+                        args.export_gerbers == "true", args.export_drill == "true",
+                        args.export_svg == "true", args.export_step == "true")
+    if not args.pcb_version:
+        return run()
+    _, pcb = project_files(root, args.project)
+    with stamped_board(pcb, args.pcb_version):
+        status = run()
+        (output / pcb.name).write_bytes(pcb.read_bytes())
+        (output / "pcb-version.txt").write_text(args.pcb_version + "\n")
+        return status
 
 
 if __name__ == "__main__":
