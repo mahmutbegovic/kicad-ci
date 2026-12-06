@@ -14,18 +14,22 @@ The workflow follows a pull request based development process. During developmen
 ```mermaid
 flowchart TD
     A[Open or update PR] --> B{Version marker?}
-    B -->|No| C[Run checks and generate review files]
+    B -->|No| C[ERC and configurable DRC policy]
+    C --> O[Generate review files]
     B -->|Yes| D[Calculate version and stamp PCB]
     D --> E[Strict ERC and DRC]
-    E --> F[Build candidate manufacturing ZIP]
-    C --> G[Review and merge PR]
+    E --> Q[Export Gerbers, drills and optional JLCPCB BOM/CPL]
+    Q --> F[Package manufacturing files for PR review]
+    O --> G[Review and merge PR]
     F --> G
     G --> H{Version marker?}
-    H -->|No| I[Check merged design and export review files]
-    H -->|Yes| J[Recalculate version from tags]
-    J --> K[Stamp and check exact merge commit]
-    K --> L[Build manufacturing ZIP]
-    L --> M[Create Git tag and GitHub release]
+    H -->|No| I[ERC and configurable DRC policy]
+    I --> P[Generate review files]
+    H -->|Yes| K[Calculate release version and stamp PCB]
+    K --> N[Strict ERC and DRC]
+    N --> R[Export Gerbers, drills and optional JLCPCB BOM/CPL]
+    R --> L[Package manufacturing files for release]
+    L --> M[Publish GitHub release and tag]
 ```
 
 There are two reusable workflows:
