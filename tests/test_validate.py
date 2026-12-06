@@ -21,6 +21,15 @@ class ValidationTests(unittest.TestCase):
             self.assertEqual("\n".join(line[10:] for line in embedded.splitlines()) + "\n",
                              (root / "scripts" / name).read_text())
 
+    def test_release_runner_matches_source(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/release.yml").read_text()
+        for module in ("validate", "stamp_pcb", "version", "jlcpcb", "manufacture"):
+            delimiter = module.upper() + "_PY"
+            embedded = workflow.split("<<'" + delimiter + "'\n", 1)[1].split("          " + delimiter + "\n", 1)[0]
+            self.assertEqual("\n".join(line[10:] for line in embedded.splitlines()) + "\n",
+                             (root / "scripts" / (module + ".py")).read_text())
+
     def test_drc_policy(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "drc.rpt"
