@@ -17,3 +17,6 @@ jobs:
       # engineering-bom: hardware/bom.csv
       # Optional: manual assembly exceptions.
       # manual-exceptions: hardware/manual.json
+      # Optional manufacturing drawings and additional files (use in both workflows).
+      # export-assembly: true
+      # release-files: hardware/release-files.json
