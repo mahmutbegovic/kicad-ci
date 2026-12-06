@@ -1,0 +1,27 @@
+name: Hardware
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches: [main]
+jobs:
+  validate:
+    uses: mahmutbegovic/kicad-ci/.github/workflows/validate.yml@v0.1.0
+    with:
+      project: hardware/board.kicad_pro
+      erc: true
+      drc: true
+      # strict: fail on DRC violations (default).
+      # advisory: report violations without failing.
+      drc-policy: advisory
+      # Default exports: enabled check reports, schematic and PCB PDFs.
+      # Optional exports default to false.
+      export-gerbers: true
+      export-drill: true
+      export-svg: true
+      export-step: true
+      # Optional PCB stamping, disabled by default.
+      stamp-pcb: true
+      initial-version: v0.1.0
+      # Optional: use the same assembly inputs as the release workflow.
+      # engineering-bom: hardware/bom.csv
+      # manual-exceptions: hardware/manual.json
