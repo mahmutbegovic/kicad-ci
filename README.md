@@ -18,7 +18,8 @@ flowchart TD
     C --> O[Generate review files]
     B -->|Yes| D[Calculate version and stamp PCB]
     D --> E[Strict ERC and DRC]
-    E --> F[Build candidate manufacturing ZIP]
+    E --> Q[Export Gerbers, drills and optional JLCPCB BOM/CPL]
+    Q --> F[Package manufacturing files for PR review]
     O --> G[Review and merge PR]
     F --> G
     G --> H{Version marker?}
@@ -27,7 +28,8 @@ flowchart TD
     H -->|Yes| J[Check out merge commit]
     J --> K[Calculate release version and stamp PCB]
     K --> N[Strict ERC and DRC]
-    N --> L[Build manufacturing ZIP]
+    N --> R[Export Gerbers, drills and optional JLCPCB BOM/CPL]
+    R --> L[Package manufacturing files for release]
     L --> M[Publish GitHub release and tag]
 ```
 
