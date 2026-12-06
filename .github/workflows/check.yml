@@ -21,6 +21,25 @@ jobs:
       erc: true
       drc: true
       drc-policy: strict
+      extended-exports: true
+  inspect-exports:
+    needs: integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kicad-review
+          path: review
+      - name: Check review artifact contents
+        run: |
+          set -euo pipefail
+          for file in schematic.pdf pcb.pdf pcb.step F.Cu.svg B.Cu.svg F.Silkscreen.svg B.Silkscreen.svg; do
+            test -s "review/$file"
+          done
+          test -s review/review-gerbers/README.txt
+          grep -F 'REVIEW ONLY' review/review-gerbers/README.txt
+          find review/review-gerbers -name '*.gbr' -size +0c | grep .
+          find review/review-gerbers -name '*.drl' -size +0c | grep .
   policy-integration:
     runs-on: ubuntu-latest
     steps:
