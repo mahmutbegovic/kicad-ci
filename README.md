@@ -98,7 +98,7 @@ Check the supplier preview, part availability, rotation and order settings befor
 
 ## Project-specific validation
 
-Set `project-validation-script` in both workflows to a repository-relative Bash script. It runs from the caller repository root inside the pinned KiCad container before validation or manufacturing. A nonzero exit blocks release publication. Generated files can be included using the `release-files` manifest. Use a dedicated output directory and do not modify design inputs. The script is trusted caller code and runs without publishing credentials.
+Set `project-validation-script` in both workflows to run a repository-relative Bash script inside the KiCad container before validation and packaging. A nonzero exit fails the workflow. Include generated files in the manufacturing archive using `release-files`.
 
 ## Additional manufacturing files
 
