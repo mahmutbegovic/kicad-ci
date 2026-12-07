@@ -96,6 +96,10 @@ The release includes `jlcpcb/gerbers.zip`, `jlcpcb/bom.csv` and `jlcpcb/cpl.csv`
 
 Check the supplier preview, part availability, rotation and order settings before ordering.
 
+## Project-specific preflight
+
+Set `preflight-script` in both workflows to a repository-relative Bash script. It runs from the caller repository root inside the pinned KiCad container before validation or manufacturing. A nonzero exit blocks release publication. Generated files can be included using the `release-files` manifest. Use a dedicated output directory and do not modify design inputs. The script is trusted caller code and runs without publishing credentials.
+
 ## Additional manufacturing files
 
 Set `export-assembly: true` in both workflows to include combined and top/bottom fabrication-layer assembly PDFs. Set `release-files` to a JSON manifest in the caller repository to include additional files in both candidate and final manufacturing ZIPs. For example:
