@@ -34,6 +34,10 @@ on:
         description: Optional engineering BOM for release candidate assembly.
         type: string
         default: ''
+      preflight-script:
+        description: Optional repository-relative Bash script run in the KiCad container before validation and packaging.
+        type: string
+        default: ''
       release-files:
         description: Optional JSON mapping repository file globs to archive directories.
         type: string
@@ -75,6 +79,17 @@ jobs:
           path: project
           fetch-depth: 0
           persist-credentials: false
+      - name: Run project preflight
+        if: inputs.preflight-script != ''
+        env:
+          PREFLIGHT: ${{ inputs.preflight-script }}
+        run: |
+          root="$(realpath "$PWD/project")"
+          script="$(realpath -e "$root/$PREFLIGHT")"
+          case "$PREFLIGHT" in /*) exit 1 ;; esac
+          case "$script" in "$root/"*) ;; *) echo "Preflight script must be inside the repository" >&2; exit 1 ;; esac
+          test -f "$script"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$root:/work" -w /work kicad/kicad:9.0.9-full bash "/work/${script#"$root/"}"
       - name: Run ERC, DRC and review exports
         env:
           PROJECT: ${{ inputs.project }}
