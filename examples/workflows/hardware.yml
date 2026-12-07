@@ -25,3 +25,6 @@ jobs:
       # Optional: use the same assembly inputs as the release workflow.
       # engineering-bom: hardware/bom.csv
       # manual-exceptions: hardware/manual.json
+      # Optional manufacturing drawings and additional files (use in both workflows).
+      # export-assembly: true
+      # release-files: hardware/release-files.json

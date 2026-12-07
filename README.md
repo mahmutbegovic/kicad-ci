@@ -96,6 +96,20 @@ The release includes `jlcpcb/gerbers.zip`, `jlcpcb/bom.csv` and `jlcpcb/cpl.csv`
 
 Check the supplier preview, part availability, rotation and order settings before ordering.
 
+## Additional manufacturing files
+
+Set `export-assembly: true` in both workflows to include combined and top/bottom fabrication-layer assembly PDFs. Set `release-files` to a JSON manifest in the caller repository to include additional files in both candidate and final manufacturing ZIPs. For example:
+
+```json
+{
+  "mechanical/models/*.step": "mechanical",
+  "docs/order-settings.md": "jlcpcb",
+  "docs/manufacturing.md": "."
+}
+```
+
+Patterns are relative to the repository root; destinations are directories relative to the archive root. Every pattern must match files. Missing files, paths escaping the repository or archive, and destination collisions fail the build. Files are copied from the same checkout as the PCB. The workflow does not generate or validate their content.
+
 ## Tests and limitations
 
 Run `python3 -m unittest discover -s tests -v`. GitHub Actions also runs integration tests with synthetic PCBs. The files in `examples/workflows/` are configuration examples and do not run automatically.
