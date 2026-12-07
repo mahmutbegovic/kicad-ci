@@ -12,6 +12,10 @@ on:
         description: Optional engineering BOM for JLCPCB assembly.
         type: string
         default: ''
+      project-validation-script:
+        description: Optional repository-relative Bash script run in the KiCad container before validation and packaging.
+        type: string
+        default: ''
       release-files:
         description: Optional JSON mapping repository file globs to archive directories.
         type: string
@@ -45,6 +49,17 @@ jobs:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Run project validation script
+        if: inputs.project-validation-script != ''
+        env:
+          PROJECT_VALIDATION_SCRIPT: ${{ inputs.project-validation-script }}
+        run: |
+          root="$(realpath "$PWD")"
+          script="$(realpath -e "$root/$PROJECT_VALIDATION_SCRIPT")"
+          case "$PROJECT_VALIDATION_SCRIPT" in /*) exit 1 ;; esac
+          case "$script" in "$root/"*) ;; *) echo "Project validation script must be inside the repository" >&2; exit 1 ;; esac
+          test -f "$script"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$root:/work" -w /work kicad/kicad:9.0.9-full bash "/work/${script#"$root/"}"
       - name: Validate and build
         id: build
         env:

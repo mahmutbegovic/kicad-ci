@@ -96,6 +96,10 @@ The release includes `jlcpcb/gerbers.zip`, `jlcpcb/bom.csv` and `jlcpcb/cpl.csv`
 
 Check the supplier preview, part availability, rotation and order settings before ordering.
 
+## Project-specific validation
+
+Set `project-validation-script` in both workflows to run a repository-relative Bash script inside the KiCad container before validation and packaging. A nonzero exit fails the workflow. Include generated files in the manufacturing archive using `release-files`.
+
 ## Additional manufacturing files
 
 Set `export-assembly: true` in both workflows to include combined and top/bottom fabrication-layer assembly PDFs. Set `release-files` to a JSON manifest in the caller repository to include additional files in both candidate and final manufacturing ZIPs. For example:
