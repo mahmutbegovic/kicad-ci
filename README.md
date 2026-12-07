@@ -47,9 +47,9 @@ After merge, the release workflow builds the design again from the exact merge c
 
 Copy [hardware.yml](examples/workflows/hardware.yml) and, if you want automatic releases, [release.yml](examples/workflows/release.yml) into `.github/workflows/` in your repository.
 
-Set the project path and adjust the inputs. The examples describe the available options and defaults. Use matching project, initial version and assembly inputs in both workflows.
+Set the project path and adjust the inputs. The examples describe the available options and defaults. Use matching project, initial version, assembly and project-specific validation inputs in both workflows.
 
-The examples reference v0.1.0, which will be available after the first release of kicad-ci.
+The examples reference kicad-ci v0.1.0.
 
 ## PR checks
 
@@ -118,7 +118,7 @@ Patterns are relative to the repository root; destinations are directories relat
 
 Run `python3 -m unittest discover -s tests -v`. GitHub Actions also runs integration tests with synthetic PCBs. The files in `examples/workflows/` are configuration examples and do not run automatically.
 
-Two-layer exports are covered by integration tests. Multilayer exports and end-to-end GitHub release publication have not yet been verified.
+Two-layer exports are covered by integration tests. End-to-end release publication was verified with Dinotherm v0.1.3, including JLCPCB assembly files, assembly drawings, enclosure models and project-specific validation. Multilayer exports have not yet been verified.
 
 ## License
 
